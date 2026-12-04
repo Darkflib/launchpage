@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from datetime import date as Date, datetime
-from typing import Dict, List, Optional, Literal
+from datetime import date as Date
+from datetime import datetime
+from typing import Dict, List, Literal, Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -32,9 +34,7 @@ class AstroQuery(BaseModel):
     tz_override: Optional[str] = Field(
         default=None, description="IANA TZ to force (e.g., Europe/London)."
     )
-    elevation_m: float = Field(
-        default=0.0, ge=-430.0, le=9000.0
-    )  # Dead Sea to Everest-ish
+    elevation_m: float = Field(default=0.0, ge=-430.0, le=9000.0)  # Dead Sea to Everest-ish
 
 
 class SunTimes(BaseModel):

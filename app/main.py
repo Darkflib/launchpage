@@ -2,40 +2,40 @@ from __future__ import annotations
 
 import logging
 import sys
-from datetime import date, datetime, timezone, timedelta
+from datetime import date, datetime, timedelta, timezone
 from math import cos, degrees, radians, sin
 from pathlib import Path
 from time import perf_counter
 from typing import Any, Callable, Optional
+from zoneinfo import ZoneInfo
 
+import httpx
 import uvicorn
 import yaml
-import httpx
 from astral import Observer, moon
-from astral.julian import julianday
 from astral import sun as astral_sun
+from astral.julian import julianday
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.middleware.cors import CORSMiddleware
-from zoneinfo import ZoneInfo
 from timezonefinder import TimezoneFinder
 
 try:
     from app.models import (
         AstroQuery,
         AstroResponse,
-        SunTimes,
-        MoonInfo,
-        HealthResponse,
-        LinksResponse,
-        LinkItem,
-        TimePeriod,
-        WeatherResponse,
-        WeatherCurrent,
-        WeatherCondition,
-        WeatherForecast,
         ForecastDay,
+        HealthResponse,
+        LinkItem,
+        LinksResponse,
+        MoonInfo,
+        SunTimes,
+        TimePeriod,
+        WeatherCondition,
+        WeatherCurrent,
+        WeatherForecast,
+        WeatherResponse,
     )
     from app.settings import settings
 except ModuleNotFoundError:
@@ -46,17 +46,17 @@ except ModuleNotFoundError:
     from app.models import (
         AstroQuery,
         AstroResponse,
-        SunTimes,
-        MoonInfo,
-        HealthResponse,
-        LinksResponse,
-        LinkItem,
-        TimePeriod,
-        WeatherResponse,
-        WeatherCurrent,
-        WeatherCondition,
-        WeatherForecast,
         ForecastDay,
+        HealthResponse,
+        LinkItem,
+        LinksResponse,
+        MoonInfo,
+        SunTimes,
+        TimePeriod,
+        WeatherCondition,
+        WeatherCurrent,
+        WeatherForecast,
+        WeatherResponse,
     )
     from app.settings import settings
 
@@ -100,7 +100,7 @@ def resolve_timezone(lat: float, lon: float) -> str:
     if not tz:
         # Set to UTC if no timezone found
         logger.warning("Exact TZ lookup failed for lat=%s, lon=%s - Using UTC", lat, lon)
-        tz = 'UTC'
+        tz = "UTC"
     if not tz:
         logger.warning("Failed to resolve timezone for lat=%s, lon=%s", lat, lon)
         raise HTTPException(
@@ -160,11 +160,7 @@ def approx_illumination(now: datetime) -> float:
     m1 = radians(134.96 + (477198.8676 * t) + (0.0089970 * t2) + (t3 / 69699))
 
     elong = (
-        degrees(d)
-        + 6.29 * sin(m1)
-        - 2.10 * sin(m)
-        + 1.27 * sin(2 * d - m1)
-        + 0.66 * sin(2 * d)
+        degrees(d) + 6.29 * sin(m1) - 2.10 * sin(m) + 1.27 * sin(2 * d - m1) + 0.66 * sin(2 * d)
     ) % 360.0
 
     illumination = (1.0 - cos(radians(elong))) / 2.0
@@ -234,9 +230,7 @@ def find_next_moon_phase(
     return best_time.astimezone(tzinfo)
 
 
-def _record_metric(
-    metrics: Optional[dict[str, float]], key: str, start_time: float
-) -> None:
+def _record_metric(metrics: Optional[dict[str, float]], key: str, start_time: float) -> None:
     if metrics is None:
         return
     metrics[key] = round((perf_counter() - start_time) * 1000.0, 4)
@@ -322,15 +316,10 @@ def compute_sun_times(
         # day length might be negative/KeyError at poles; calculate defensively
         sunrise = civil.get("sunrise")
         sunset = civil.get("sunset")
-        day_len = (
-            int((sunset - sunrise).total_seconds()) if sunrise and sunset else None
-        )
+        day_len = int((sunset - sunrise).total_seconds()) if sunrise and sunset else None
         now_local = datetime.now(tz=tzinfo)
-        is_day = (
-            sunrise is not None
-            and sunset is not None
-            and sunrise <= now_local <= sunset
-        )
+        is_day = sunrise is not None and sunset is not None and sunrise <= now_local <= sunset
+
         def safe_period(
             factory: Callable[..., tuple[datetime, datetime]],
             direction: Any,
@@ -366,9 +355,7 @@ def compute_sun_times(
                 )
                 return None
             except Exception as err:
-                logger.debug(
-                    "%s twilight computation failed: %s", factory.__name__, err
-                )
+                logger.debug("%s twilight computation failed: %s", factory.__name__, err)
                 _record_metric(
                     metrics,
                     f"{prefix}.{factory.__name__}_{label.lower()}_ms",
@@ -516,9 +503,7 @@ def load_links_yaml(path: str) -> list[LinkItem]:
 
 @app.get("/health", response_model=HealthResponse, tags=["meta"])
 def health() -> HealthResponse:
-    return HealthResponse(
-        status="ok", app=settings.app_name, time_utc=datetime.now(timezone.utc)
-    )
+    return HealthResponse(status="ok", app=settings.app_name, time_utc=datetime.now(timezone.utc))
 
 
 @app.get("/", response_class=HTMLResponse, tags=["dashboard"])
@@ -552,9 +537,7 @@ def get_astro(
         default=None,
         description="ISO date (YYYY-MM-DD). Defaults to 'today' in local TZ.",
     ),
-    tz_override: Optional[str] = Query(
-        default=None, description="Force a specific IANA TZ."
-    ),
+    tz_override: Optional[str] = Query(default=None, description="Force a specific IANA TZ."),
     elevation_m: float = Query(default=0.0, ge=-430.0, le=9000.0),
 ) -> AstroResponse:
     """
@@ -582,9 +565,7 @@ def get_astro(
         raise
     except Exception as e:
         logger.exception("Unexpected TZ resolution error: %s", e)
-        raise HTTPException(
-            status_code=500, detail="Internal timezone resolution error."
-        )
+        raise HTTPException(status_code=500, detail="Internal timezone resolution error.")
 
     try:
         date_timer = perf_counter()
@@ -651,7 +632,9 @@ def feeds_stub():
 async def get_weather(
     lat: float = Query(..., ge=-90, le=90, description="Latitude in degrees."),
     lon: float = Query(..., ge=-180, le=180, description="Longitude in degrees."),
-    days: int = Query(default=0, ge=0, le=10, description="Number of forecast days (0-10). 0 = current only."),
+    days: int = Query(
+        default=0, ge=0, le=10, description="Number of forecast days (0-10). 0 = current only."
+    ),
 ) -> WeatherResponse:
     """
     Weather proxy endpoint that normalizes data from weather providers.
@@ -710,28 +693,30 @@ async def get_weather(
                 for day_data in forecast_data:
                     day = day_data.get("day", {})
                     day_condition = day.get("condition", {})
-                    forecast_days.append(ForecastDay(
-                        date=day_data.get("date", ""),
-                        date_epoch=day_data.get("date_epoch", 0),
-                        max_temp_c=day.get("maxtemp_c", 0.0),
-                        max_temp_f=day.get("maxtemp_f", 0.0),
-                        min_temp_c=day.get("mintemp_c", 0.0),
-                        min_temp_f=day.get("mintemp_f", 0.0),
-                        avg_temp_c=day.get("avgtemp_c", 0.0),
-                        avg_temp_f=day.get("avgtemp_f", 0.0),
-                        max_wind_kph=day.get("maxwind_kph", 0.0),
-                        max_wind_mph=day.get("maxwind_mph", 0.0),
-                        total_precip_mm=day.get("totalprecip_mm", 0.0),
-                        avg_humidity=day.get("avghumidity", 0),
-                        condition=WeatherCondition(
-                            text=day_condition.get("text", "Unknown"),
-                            icon=day_condition.get("icon", ""),
-                            code=day_condition.get("code", 0),
-                        ),
-                        uv=day.get("uv", 0.0),
-                        daily_chance_of_rain=day.get("daily_chance_of_rain", 0),
-                        daily_chance_of_snow=day.get("daily_chance_of_snow", 0),
-                    ))
+                    forecast_days.append(
+                        ForecastDay(
+                            date=day_data.get("date", ""),
+                            date_epoch=day_data.get("date_epoch", 0),
+                            max_temp_c=day.get("maxtemp_c", 0.0),
+                            max_temp_f=day.get("maxtemp_f", 0.0),
+                            min_temp_c=day.get("mintemp_c", 0.0),
+                            min_temp_f=day.get("mintemp_f", 0.0),
+                            avg_temp_c=day.get("avgtemp_c", 0.0),
+                            avg_temp_f=day.get("avgtemp_f", 0.0),
+                            max_wind_kph=day.get("maxwind_kph", 0.0),
+                            max_wind_mph=day.get("maxwind_mph", 0.0),
+                            total_precip_mm=day.get("totalprecip_mm", 0.0),
+                            avg_humidity=day.get("avghumidity", 0),
+                            condition=WeatherCondition(
+                                text=day_condition.get("text", "Unknown"),
+                                icon=day_condition.get("icon", ""),
+                                code=day_condition.get("code", 0),
+                            ),
+                            uv=day.get("uv", 0.0),
+                            daily_chance_of_rain=day.get("daily_chance_of_rain", 0),
+                            daily_chance_of_snow=day.get("daily_chance_of_snow", 0),
+                        )
+                    )
                 forecast = WeatherForecast(days=forecast_days)
 
             return WeatherResponse(
@@ -768,9 +753,7 @@ async def get_weather(
         )
     except httpx.RequestError as e:
         logger.error(f"Weather API request error: {e}")
-        raise HTTPException(
-            status_code=503, detail="Unable to reach weather service"
-        )
+        raise HTTPException(status_code=503, detail="Unable to reach weather service")
     except Exception as e:
         logger.exception(f"Unexpected weather API error: {e}")
         raise HTTPException(status_code=500, detail="Internal weather service error")
