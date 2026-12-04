@@ -3,7 +3,9 @@ FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=on
+    PIP_DISABLE_PIP_VERSION_CHECK=on \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
 
 # system deps for timezonefinder (pure-Python) and . (bundled), plus tzdata
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -11,17 +13,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv (Universal Venv) and upgrade pip to latest
-RUN pip install --upgrade pip uv
+RUN pip install --upgrade pip uv==0.13.10
 
 WORKDIR /app
-# Install project dependencies into the system
-# We use uv (Universal Venv) to compile and install dependencies
-# into the system Python environment
-COPY pyproject.toml README.md ./
-
-# Using uv (Universal Venv) to compile and install dependencies
-RUN uv pip compile pyproject.toml > requirements.txt && \
-    uv pip install --system -r requirements.txt
+# Install exactly the audited production dependency versions.
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-dev --no-install-project
 
 # Copy project after dependencies are installed to leverage Docker cache
 COPY app ./app

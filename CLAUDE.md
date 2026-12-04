@@ -23,7 +23,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ### Code Quality
 ```bash
 # Format code
-black .
+ruff format .
 
 # Lint with ruff
 ruff check .
@@ -32,7 +32,7 @@ ruff check .
 mypy app/
 
 # Sort imports
-isort .
+ruff check --select I --fix .
 ```
 
 ### Docker

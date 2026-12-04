@@ -110,13 +110,12 @@ uvicorn app.main:app --reload
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### Code Quality (pre-commit configured)
+### Code Quality
 ```bash
-black .                 # Format code
-ruff check .            # Lint
-mypy app/              # Type checking
-isort .                # Sort imports
-pre-commit run --all-files  # Run all hooks
+ruff format .                     # Format code
+ruff check .                      # Lint
+mypy app/                         # Type checking
+ruff check --select I --fix .      # Sort imports
 ```
 
 ### Docker
@@ -149,7 +148,7 @@ Optional:
 
 ## Testing Edge Cases
 
-**No pytest suite exists yet.** When adding tests:
+Run `uv run --locked pytest` for API regression tests. When adding tests:
 - Test polar regions: Tromsø (69.6492, 18.9553) on summer/winter solstice
 - Verify `None` handling for missing sun events
 - Check timezone resolution with edge coordinates (oceans, poles)
@@ -199,4 +198,4 @@ Optional:
 - **Logging**: Use `logger.debug()` for polar edge cases, `logger.exception()` for unexpected errors
 - **Type hints**: Required on all functions (enforced by mypy)
 - **Docstrings**: Use for all public functions (Google or rST style)
-- **Line length**: 100 characters (configured in ruff/black)
+- **Line length**: 100 characters (configured in Ruff)
